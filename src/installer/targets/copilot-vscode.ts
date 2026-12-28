@@ -63,6 +63,12 @@ import { assertEditable, hasSyntaxError, leftInPlaceNotes, removeInPlace, setInP
 
 function vscodeUserDir(): string {
   const home = os.homedir();
+  if (process.platform === 'linux') {
+    const remoteUserDir = path.join(home, '.vscode-server', 'data', 'User');
+    if (fs.existsSync(remoteUserDir)) {
+      return remoteUserDir;
+    }
+  }
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA && process.env.APPDATA.trim().length > 0
       ? process.env.APPDATA
@@ -92,10 +98,14 @@ function mcpJsonPath(loc: Location): string {
  */
 function buildVscodeServerEntry(loc: Location): { type: string; command: string; args: string[] } {
   const base = getMcpServerConfig();
+  const localBin = path.join(os.homedir(), '.local', 'bin', 'codegraph');
+  const command = process.platform !== 'win32' && fs.existsSync(localBin)
+    ? localBin
+    : base.command;
   if (loc === 'local') {
-    return { ...base, args: [...base.args, '--path', process.cwd()] };
+    return { ...base, command, args: [...base.args, '--path', process.cwd()] };
   }
-  return { ...base, args: [...base.args] };
+  return { ...base, command, args: [...base.args] };
 }
 
 function readConfigText(file: string): string {
